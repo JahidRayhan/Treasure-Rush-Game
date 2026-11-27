@@ -1,0 +1,21 @@
+# Wally
+/Packages/
+/ServerPackages/
+/DevPackages/
+# (wally.lock IS committed)
+
+# Roblox place files and Studio lock files
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+
+# Generated tooling output
+sourcemap.json
+roblox.yml
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
