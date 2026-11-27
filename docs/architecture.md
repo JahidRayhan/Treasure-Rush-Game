@@ -94,4 +94,30 @@ All gameplay remotes follow one pipeline (see `docs/security.md`): rate limit, d
 - **ShopService:** `PurchaseItem` / `EquipItem`; writes Humanoid WalkSpeed / JumpPower and the `EquippedCosmetic` character attribute.
 - **WorldService:** checkpoints, kill bricks, moving platforms, and the Island 2 gate (per-player collision groups `IslandGate` / `IslandUnlocked`).
 
-<!-- W4: add a "Client architecture" section here. -->
+## Client architecture
+
+> Append this section to `docs/architecture.md`.
+
+**Layout** (`src/client`, mapped to `StarterPlayerScripts.Client`)
+
+- `Controllers/` DataController, NotifyController, HudController, ShopController, DailyRewardController, LeaderboardController, ChestController. Each returns `{ Init, Start, Stop }`.
+- `UI/` Theme, Layout, Button, Panel, Modal, Toast. All built with `Instance.new`; no Studio-built GUI.
+- `Util/` Signal, SafeInvoke, ErrorMessages, Format (client-only helpers; not controllers, so the bootstrap does not treat them as such).
+
+**Lifecycle rules**: `Init` never yields and never calls other controllers. All remote lookups (`Net.Event/Function` may yield until the server creates them) and all GUI creation happen in `Start`, inside `task.spawn` where a yield is possible. `Stop` disconnects every connection and destroys every instance the controller created.
+
+**Data flow**: after connecting its `DataUpdated` handler the client fires `RequestData` once (contract v1.2), so the first snapshot cannot be missed. Server `DataUpdated` -> DataController (validates shape, deep-freezes a copy) -> `Changed(new, old)` -> Hud / Shop / Daily / Chest. Controllers never keep their own copy of player state, and never mutate it.
+
+**Trust boundary**: the client sends only ID strings or nothing (`RequestData`, `ClaimDailyReward`, `GetLeaderboard` take no arguments) (`CoinId`, `ChestId`, `Upgrade_*`, `Cosmetic_*`) or no argument at all. Costs and the daily-claimable flag are display hints. No client code computes, sends or trusts an amount; HUD `+N` is the difference between two server snapshots, and reward popups render the server reply verbatim.
+
+**Remote calls**: `GetLeaderboard` has no `ok` field, so it uses `SafeInvoke.CallWithoutOk` (success = no `error`); every `RemoteFunction` goes through `SafeInvoke.Call` (pcall + 8s timeout + normalisation). The UI only reports success when the reply has `ok == true`. All error codes map to messages in `Util/ErrorMessages.luau` (single table).
+
+**Coin pickup**: coins are indexed in a spatial hash (cell = pickup radius) as the `Coin` tag is added/removed (works with StreamingEnabled). A 0.1 s timer checks the 27 neighbouring cells only. The client fires only within `COIN_PICKUP_RADIUS - 6`, never for Island 2 coins below the unlock hint, with a 0.5 s per-coin debounce. It hides the coin via `LocalTransparencyModifier`; if no `CoinState{collected=true}` arrives within 2 s it shows the coin again and backs off 3 s before retrying (protects the server strike limit). `CoinState` drives respawn (`respawnIn`, falling back to `COIN_RESPAWN_SECONDS`). Cosmetic names in data are bare; item ids sent to the server are `Cosmetic_<Name>`.
+
+**Layout system**: Scale-based sizes with `UISizeConstraint` caps, `UIAspectRatioConstraint` on round icons, `UITextSizeConstraint` on scaled text, `UIListLayout` for stacks. GUIs use `ScreenInsets.CoreUISafe` (modal backdrop uses `None` so the dim covers the notch). Chrome heights (title bar 52 px, tabs 48 px, list rows 40-80 px) are in pixels so touch targets stay at or above 44 px.
+
+| Viewport | Adaptation |
+|---|---|
+| 360x640 portrait | Panels 92% x 86% of screen; toasts 90% wide; HUD pill 150 px min; menu column at right-middle |
+| 1920x1080 | Panels cap at 520x620 px, centred; toasts cap 420 px; HUD caps 260 px |
+| Tablet | Same caps; panel stays centred; nothing stretches past its max size |
