@@ -24,6 +24,7 @@ local Layout = require(UIFolder:WaitForChild("Layout") :: ModuleScript)
 local SafeInvoke = require(UtilFolder:WaitForChild("SafeInvoke") :: ModuleScript)
 local ErrorMessages = require(UtilFolder:WaitForChild("ErrorMessages") :: ModuleScript)
 local Format = require(UtilFolder:WaitForChild("Format") :: ModuleScript)
+local ChestLid = require(UtilFolder:WaitForChild("ChestLid") :: ModuleScript)
 
 local DataController = require(ControllersFolder:WaitForChild("DataController") :: ModuleScript)
 local NotifyController = require(ControllersFolder:WaitForChild("NotifyController") :: ModuleScript)
@@ -90,7 +91,8 @@ end
 
 local function showReward(reward: any)
 	clearReward()
-	local gui = Layout.GetGui("Reward", 60, Enum.ScreenInsets.CoreUISafeInsets)
+	-- selene: allow(incorrect_standard_library_use)
+	local gui = Layout.GetGui("Reward", 60, Enum.ScreenInsets.CoreUISafe)
 
 	local group = Instance.new("CanvasGroup")
 	group.Name = "RewardCard"
@@ -230,6 +232,7 @@ local function onTriggered(entry: ChestEntry)
 	end
 	if response.ok == true then
 		local reward = if response.data then response.data.reward else nil
+		ChestLid.Open(entry.model) -- visual only, after the server confirmed
 		showReward(reward)
 	else
 		NotifyController.Push("error", ErrorMessages.Get(response.error)) -- includes COOLDOWN and TOO_FAR
