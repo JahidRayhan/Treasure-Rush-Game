@@ -19,3 +19,8 @@ roblox.yml
 Thumbs.db
 .vscode/
 .idea/
+
+# Python / Blender generated files
+__pycache__/
+assets/exports/
+project_structure.txt
